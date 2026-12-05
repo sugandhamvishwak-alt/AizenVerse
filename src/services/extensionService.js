@@ -82,9 +82,13 @@ async function fetchJson(targetUrl) {
     throw new Error('Repository URLs must use HTTP or HTTPS.');
   }
 
-  const response = await fetchWithTimeout(parsedUrl.href, {
-    headers: { Accept: 'application/json' },
-  }, 10000);
+  const response = await fetchWithTimeout(
+    parsedUrl.href,
+    {
+      headers: { Accept: 'application/json' },
+    },
+    10000
+  );
 
   if (!response.ok) {
     throw new Error(`Could not load repository: HTTP ${response.status}.`);
