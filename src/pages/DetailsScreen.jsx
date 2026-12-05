@@ -1,108 +1,111 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ALL_PROVIDERS } from '../services/providers';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { getActiveProvider } from '../services/providers';
 
-export function DetailsScreen() {
+export default function DetailsScreen() {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
-  const [details, setDetails] = useState(null);
+
+  const stateItem = location.state?.item || null;
+  const providerId = location.state?.providerId || stateItem?.providerId || null;
+
+  const [details, setDetails] = useState(stateItem);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    async function fetchAnimeDetails() {
-      try {
-        setLoading(true);
-        const activeProvider = ALL_PROVIDERS[0]; // HiAnime by default
-        const data = await activeProvider.getDetails(decodeURIComponent(id));
-        setDetails(data);
-      } catch (err) {
-        console.error('Failed to load anime details:', err);
-      } finally {
+    let active = true;
+
+    async function loadDetails() {
+      const provider = getActiveProvider(providerId);
+      if (!provider || typeof provider.getDetails !== 'function') {
+        setError('No active provider available to load details.');
         setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError('');
+      try {
+        const data = await provider.getDetails(id);
+        if (active && data) {
+          setDetails(data);
+        }
+      } catch (err) {
+        if (active) setError(err.message || 'Failed to load details.');
+      } finally {
+        if (active) setLoading(false);
       }
     }
-    fetchAnimeDetails();
-  }, [id]);
 
-  if (loading) {
-    return (
-      <div style={{ padding: '20px', color: '#fff', textAlign: 'center' }}>
-        Loading episode details...
-      </div>
-    );
+    loadDetails();
+    return () => {
+      active = false;
+    };
+  }, [id, providerId]);
+
+  const handleWatchEpisode = (episode) => {
+    navigate(`/watch/${encodeURIComponent(episode.id)}`, {
+      state: {
+        episode,
+        anime: details,
+        providerId: details?.providerId || providerId,
+      },
+    });
+  };
+
+  if (loading && !details) {
+    return <div style={{ padding: '16px', color: '#fff' }}>Loading details...</div>;
   }
-
-  if (!details) {
-    return (
-      <div style={{ padding: '20px', color: '#fff', textAlign: 'center' }}>
-        Failed to load details. Try going back.
-      </div>
-    );
-  }
-
-  const title = typeof details.title === 'string' 
-    ? details.title 
-    : details.title?.userPreferred || details.title?.romaji || 'Anime Details';
 
   return (
-    <div style={{ padding: '16px', color: '#fff', maxWidth: '800px', margin: '0 auto' }}>
-      <button 
-        onClick={() => navigate(-1)} 
-        style={{ 
-          background: 'none', 
-          border: 'none', 
-          color: '#c084fc', 
-          cursor: 'pointer', 
-          marginBottom: '16px',
-          fontSize: '16px' 
-        }}
-      >
-        ← Back
+    <div style={{ padding: '16px', color: '#fff' }}>
+      <button type="button" onClick={() => navigate(-1)} style={{ marginBottom: '12px' }}>
+        Back
       </button>
 
-      {/* Banner / Poster Header */}
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
-        <img 
-          src={details.image} 
-          alt={title} 
-          style={{ width: '150px', borderRadius: '8px', objectFit: 'cover' }} 
-        />
-        <div style={{ flex: 1, minWidth: '200px' }}>
-          <h2 style={{ marginTop: 0, color: '#f8fafc' }}>{title}</h2>
-          <p style={{ color: '#94a3b8', fontSize: '14px', lineHeight: '1.5' }}>
-            {details.description ? details.description.replace(/<[^>]*>?/gm, '') : 'No description available.'}
-          </p>
-        </div>
-      </div>
+      {error && <p style={{ color: '#f87171' }}>{error}</p>}
 
-      {/* Episode Grid */}
-      <h3 style={{ borderBottom: '1px solid #1e1b4b', paddingBottom: '8px' }}>Episodes</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: '10px', marginTop: '12px' }}>
-        {details.episodes && details.episodes.length > 0 ? (
-          details.episodes.map((ep) => (
-            <button
-              key={ep.id}
-              onClick={() => navigate(`/watch/${encodeURIComponent(ep.id)}`)}
-              style={{
-                padding: '10px',
-                background: '#110a1f',
-                border: '1px solid #334155',
-                borderRadius: '6px',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                textAlign: 'center'
-              }}
-            >
-              Ep {ep.number || ep.title}
-            </button>
-          ))
-        ) : (
-          <p style={{ color: '#94a3b8' }}>No episodes found for this entry.</p>
-        )}
-      </div>
+      {details && (
+        <>
+          <div style={{ display: 'flex', gap: '16px', marginBottom: '16px' }}>
+            {details.poster && (
+              <img
+                src={details.poster}
+                alt={details.title}
+                style={{ width: '130px', borderRadius: '8px', objectFit: 'cover' }}
+              />
+            )}
+            <div>
+              <h2 style={{ marginTop: 0 }}>{details.title}</h2>
+              <p style={{ fontSize: '13px', opacity: 0.85 }}>{details.description}</p>
+            </div>
+          </div>
+
+          <h3>Episodes</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {(details.episodes || []).map((ep) => (
+              <button
+                key={ep.id}
+                type="button"
+                onClick={() => handleWatchEpisode(ep)}
+                style={{
+                  textAlign: 'left',
+                  padding: '10px',
+                  background: '#1e1e2e',
+                  color: '#fff',
+                  border: '1px solid #333',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                }}
+              >
+                {ep.title || `Episode ${ep.number}`}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
-
-export default DetailsScreen;
