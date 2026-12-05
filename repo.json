@@ -1,17 +1,15 @@
-cd ~/AizenVerse
-cat << 'EOF' > ~/AizenVerse/repo.json
 {
   "schemaVersion": 1,
-  "name": "My AizenVerse Add-ons",
+  "name": "AizenVerse Official Catalogs",
   "plugins": [
     {
-      "id": "my-authorized-catalog",
-      "name": "My Authorized Catalog",
-      "description": "Catalog integration for content I am authorized to provide.",
+      "id": "jikan-anime-catalog",
+      "name": "Jikan Anime Catalog (MAL)",
+      "description": "Public anime search, metadata, and trailers via Jikan v4 API.",
       "lang": "en",
-      "version": "1.0.0"
+      "version": "1.0.0",
+      "providerType": "authorized-json-v1",
+      "apiBaseUrl": "https://api.jikan.moe/v4"
     }
   ]
 }
-EOF
-git add repo.json && git commit -m "Add valid repo.json manifest" && git push origin main
