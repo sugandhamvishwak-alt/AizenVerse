@@ -1,56 +1,34 @@
-export class CloudstreamRepoImporter {
-  static async importRepository(url) {
-    try {
-      const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url.trim())}`;
-      let response = await fetch(proxyUrl);
-      if (!response.ok) {
-        response = await fetch(url.trim());
-      }
-      
-      if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`);
-      }
+import { getInstalled } from './extensionService';
 
-      const repoData = await response.json();
-      let extractedPlugins = [];
+export function getInstalledCatalogs() {
+  return getInstalled().filter((ext) => ext && (ext.apiBaseUrl || ext.apiBase));
+}
 
-      if (Array.isArray(repoData)) {
-        extractedPlugins = repoData;
-      } else if (Array.isArray(repoData.plugins)) {
-        extractedPlugins = repoData.plugins;
-      }
-
-      if (Array.isArray(repoData.pluginLists)) {
-        for (const listUrl of repoData.pluginLists) {
-          try {
-            const listProxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(listUrl.trim())}`;
-            const listRes = await fetch(listProxy);
-            if (listRes.ok) {
-              const listData = await listRes.json();
-              if (Array.isArray(listData)) {
-                extractedPlugins.push(...listData);
-              }
-            }
-          } catch (e) {
-            console.warn("Failed fetching plugin list:", listUrl);
-          }
-        }
-      }
-
-      const existing = JSON.parse(localStorage.getItem('aizenverse_installed_extensions') || '[]');
-      const merged = [...existing];
-
-      extractedPlugins.forEach(p => {
-        if (p && p.name && !merged.some(item => item.name === p.name)) {
-          merged.push(p);
-        }
-      });
-
-      localStorage.setItem('aizenverse_installed_extensions', JSON.stringify(merged));
-      return merged;
-    } catch (err) {
-      console.error("Error importing repository:", err);
-      throw err;
-    }
+export async function searchAnimeFromInstalled(query) {
+  const catalogs = getInstalledCatalogs();
+  if (catalogs.length === 0) {
+    throw new Error('No catalog extensions installed. Install one in Extensions first.');
   }
+
+  const active = catalogs[0];
+  const baseUrl = (active.apiBaseUrl || active.apiBase).replace(/\/$/, '');
+  const endpoint = `${baseUrl}/anime?q=${encodeURIComponent(query)}&limit=15`;
+  const res = await fetch(endpoint);
+
+  if (!res.ok) {
+    throw new Error(`Catalog API error: HTTP ${res.status}`);
+  }
+
+  const json = await res.json();
+  const list = Array.isArray(json?.data) ? json.data : [];
+
+  return list.map((item) => ({
+    id: item.mal_id,
+    title: item.title_english || item.title,
+    image: item.images?.jpg?.large_image_url || item.images?.jpg?.image_url || '',
+    episodes: item.episodes || '?',
+    score: item.score || 'N/A',
+    synopsis: item.synopsis || '',
+    trailerUrl: item.trailer?.embed_url || item.trailer?.url || '',
+  }));
 }
