@@ -1,0 +1,17 @@
+cd ~/AizenVerse
+cat << 'EOF' > ~/AizenVerse/repo.json
+{
+  "schemaVersion": 1,
+  "name": "My AizenVerse Add-ons",
+  "plugins": [
+    {
+      "id": "my-authorized-catalog",
+      "name": "My Authorized Catalog",
+      "description": "Catalog integration for content I am authorized to provide.",
+      "lang": "en",
+      "version": "1.0.0"
+    }
+  ]
+}
+EOF
+git add repo.json && git commit -m "Add valid repo.json manifest" && git push origin main
