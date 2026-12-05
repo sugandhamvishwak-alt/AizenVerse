@@ -1,10 +1,9 @@
-export const getStreamUrl = async (episodeId) => {
-  console.log("Fetching stream for:", episodeId);
-  return "";
-};
+import { getActiveProvider } from './providers';
 
-export const api = {
-  getStreamUrl,
-};
-
-export default api;
+export async function getStreamUrl(episodeId, providerId = null, fallbackUrl = '') {
+  const provider = getActiveProvider(providerId);
+  if (!provider || typeof provider.getStreamUrl !== 'function') {
+    return fallbackUrl || '';
+  }
+  return await provider.getStreamUrl(episodeId, fallbackUrl);
+}
