@@ -1,126 +1,103 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ALL_PROVIDERS } from '../services/providers';
+import { getActiveProvider, getAllProviders } from '../services/providers';
 
-export function HomeScreen() {
+export default function HomeScreen() {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [selectedProviderId, setSelectedProviderId] = useState('');
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
+  const [error, setError] = useState('');
 
-  // Load default trending / initial list on mount
-  useEffect(() => {
-    handleSearch('Bleach');
-  }, []);
+  const providers = getAllProviders();
 
-  const handleSearch = async (searchTerm) => {
-    if (!searchTerm.trim()) return;
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+
+    const provider = getActiveProvider(selectedProviderId || null);
+    if (!provider) {
+      setError('No provider installed. Open Extensions and install an add-on first.');
+      return;
+    }
+
     setLoading(true);
+    setError('');
     try {
-      const activeProvider = ALL_PROVIDERS[0]; // HiAnime by default
-      const data = await activeProvider.search(searchTerm);
-      setResults(data || []);
+      const data = await provider.search(query.trim());
+      setResults(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to search anime:', err);
+      setError(err.message || 'Search failed.');
+      setResults([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      handleSearch(query);
-    }
+  const openDetails = (item) => {
+    navigate(`/details/${encodeURIComponent(item.id)}`, {
+      state: {
+        item,
+        providerId: item.providerId || selectedProviderId || getActiveProvider()?.id,
+      },
+    });
   };
 
   return (
-    <div style={{ padding: '16px', color: '#fff', minHeight: '100vh', background: '#07040d' }}>
-      {/* Search Header */}
-      <div style={{ marginBottom: '20px', display: 'flex', gap: '10px' }}>
+    <div style={{ padding: '16px', color: '#fff' }}>
+      <h2>Search Anime</h2>
+
+      {providers.length > 0 && (
+        <div style={{ marginBottom: '10px' }}>
+          <select
+            value={selectedProviderId}
+            onChange={(e) => setSelectedProviderId(e.target.value)}
+            style={{ padding: '8px', width: '100%' }}
+          >
+            <option value="">Default Active Add-on ({providers[0]?.name})</option>
+            {providers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <form onSubmit={handleSearch} style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
         <input
           type="text"
-          placeholder="Search anime (e.g. Bleach, Naruto)..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          style={{
-            flex: 1,
-            padding: '12px 16px',
-            borderRadius: '8px',
-            border: '1px solid #334155',
-            background: '#110a1f',
-            color: '#fff',
-            outline: 'none'
-          }}
+          placeholder="Search anime title..."
+          style={{ flex: 1, padding: '8px' }}
         />
-        <button
-          onClick={() => handleSearch(query)}
-          style={{
-            padding: '12px 20px',
-            borderRadius: '8px',
-            background: '#c084fc',
-            color: '#000',
-            fontWeight: 'bold',
-            border: 'none',
-            cursor: 'pointer'
-          }}
-        >
-          Search
+        <button type="submit" disabled={loading}>
+          {loading ? 'Searching...' : 'Search'}
         </button>
-      </div>
+      </form>
 
-      {/* Grid Display */}
-      <h3 style={{ marginBottom: '14px', color: '#cbd5e1' }}>
-        {loading ? 'Searching...' : 'Explore Anime'}
-      </h3>
+      {error && <p style={{ color: '#f87171' }}>{error}</p>}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
-          gap: '16px'
-        }}
-      >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '12px' }}>
         {results.map((item) => (
           <div
-            key={item.id}
-            onClick={() => navigate(`/details/${encodeURIComponent(item.id)}`)}
-            style={{
-              background: '#110a1f',
-              borderRadius: '8px',
-              overflow: 'hidden',
-              cursor: 'pointer',
-              border: '1px solid #1e1b4b',
-              transition: 'transform 0.2s'
-            }}
+            key={`${item.providerId}-${item.id}`}
+            onClick={() => openDetails(item)}
+            style={{ cursor: 'pointer', background: '#1e1e2e', borderRadius: '8px', overflow: 'hidden' }}
           >
-            <img
-              src={item.image}
-              alt={item.title?.userPreferred || item.title}
-              style={{ width: '100%', height: '200px', objectFit: 'cover' }}
-            />
-            <div style={{ padding: '10px' }}>
-              <p
-                style={{
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  margin: 0,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {typeof item.title === 'string' ? item.title : item.title?.userPreferred || item.title?.romaji}
-              </p>
-              <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                {item.type || 'Anime'}
-              </span>
-            </div>
+            {item.poster && (
+              <img
+                src={item.poster}
+                alt={item.title}
+                style={{ width: '100%', height: '200px', objectFit: 'cover' }}
+              />
+            )}
+            <div style={{ padding: '8px', fontSize: '14px', fontWeight: 'bold' }}>{item.title}</div>
           </div>
         ))}
       </div>
     </div>
   );
 }
-
-export default HomeScreen;
