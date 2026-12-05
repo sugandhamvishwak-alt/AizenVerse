@@ -1,7 +1,7 @@
 import { getInstalled } from './extensionService';
 
 export function getInstalledCatalogs() {
-  return getInstalled().filter((ext) => ext && ext.apiBase);
+  return getInstalled().filter((ext) => ext && (ext.apiBaseUrl || ext.apiBase));
 }
 
 export async function searchAnimeFromInstalled(query) {
@@ -11,7 +11,8 @@ export async function searchAnimeFromInstalled(query) {
   }
 
   const active = catalogs[0];
-  const endpoint = `${active.apiBase.replace(/\/$/, '')}/anime?q=${encodeURIComponent(query)}&limit=15`;
+  const baseUrl = (active.apiBaseUrl || active.apiBase).replace(/\/$/, '');
+  const endpoint = `${baseUrl}/anime?q=${encodeURIComponent(query)}&limit=15`;
   const res = await fetch(endpoint);
 
   if (!res.ok) {
